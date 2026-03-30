@@ -1,0 +1,32 @@
+# Risk Parameters — hard limits enforced by the risk-manager agent
+# These are the guardrails that prevent any single trade from blowing up the portfolio.
+
+position_limits:
+  # Maximum size of any single position as a % of total portfolio value
+  max_position_pct: 0.08        # 8% max per stock
+  max_new_position_pct: 0.05    # 5% max for any NEW position (tighter for new entries)
+
+sector_limits:
+  # Maximum sector concentration across all positions
+  max_sector_pct: 0.30          # No sector can exceed 30% of portfolio
+  technology: 0.35              # Allow slightly higher tech concentration (up to 35%)
+
+volatility_limits:
+  # Reject high-beta stocks when market is highly volatile
+  max_beta: 2.0                 # Absolute beta ceiling
+  vix_high_threshold: 25        # VIX above this = "high volatility" mode
+  high_vol_max_beta: 1.5        # In high-vol mode, reject stocks with beta > 1.5
+
+drawdown_limits:
+  # Portfolio-level drawdown limits
+  max_portfolio_drawdown_pct: 0.10   # Halt new buys if portfolio is down >10% from peak
+  max_single_stock_loss_pct: 0.15   # Reduce/exit positions down >15%
+
+liquidity_limits:
+  # Position size must be manageable relative to daily trading volume
+  max_daily_volume_pct: 0.01    # Position size <= 1% of ticker's avg daily volume
+
+# How the risk-manager interprets VIX:
+# VIX < 15: low volatility, full position sizes allowed
+# VIX 15-25: moderate volatility, no new high-beta positions
+# VIX > 25: high volatility, tighten all limits as above

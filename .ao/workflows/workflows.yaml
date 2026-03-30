@@ -1,0 +1,30 @@
+default_workflow_ref: daily-analysis
+
+workflows:
+  daily-analysis:
+    description: Full market analysis pipeline — data → debate → decision → risk → rebalance → report
+    phases:
+      - phase_ref: gather-data
+      - phase_ref: scan-market
+      - phase_ref: bull-analysis
+      - phase_ref: bear-analysis
+      - phase_ref: strategy-decision
+        on_verdict:
+          hold:
+            - phase_ref: generate-report
+          trade:
+            - phase_ref: assess-risk
+              on_verdict:
+                proceed:
+                  - phase_ref: rebalance-portfolio
+                  - phase_ref: generate-report
+                reject-all:
+                  - phase_ref: generate-report
+    post_success:
+      - command: "echo 'Daily analysis complete. Report written to reports/.' && ls -la reports/"
+
+  quick-scan:
+    description: Lightweight scan — data gathering and market summary only (no debate, no trades)
+    phases:
+      - phase_ref: gather-data
+      - phase_ref: scan-market

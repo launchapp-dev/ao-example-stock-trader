@@ -1,0 +1,18 @@
+schedules:
+  market-morning:
+    cron: "0 9 * * 1-5"
+    workflow_ref: daily-analysis
+    description: "Pre-market analysis — runs at 9 AM ET on weekdays before US market open"
+    timezone: America/New_York
+
+  market-midday:
+    cron: "0 12 * * 1-5"
+    workflow_ref: daily-analysis
+    description: "Midday reassessment — runs at noon ET on weekdays, catches morning session moves"
+    timezone: America/New_York
+
+  quick-morning-scan:
+    cron: "30 8 * * 1-5"
+    workflow_ref: quick-scan
+    description: "Early morning data pull at 8:30 AM ET — captures pre-market data and overnight news"
+    timezone: America/New_York

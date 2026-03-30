@@ -1,0 +1,230 @@
+phases:
+  gather-data:
+    type: command
+    description: Fetch (or simulate) market data for all watchlist tickers
+    command: "bash scripts/gather-data.sh"
+    retry:
+      attempts: 3
+      delay_seconds: 10
+    output_file: data/market-snapshot.json
+
+  scan-market:
+    type: agent
+    agent_ref: market-scanner
+    description: Read raw market data and produce a structured market summary
+    directive: |
+      Read all files in the data/ directory:
+      - data/market-snapshot.json — price data and news for each ticker
+      - data/sector-performance.json — sector ETF returns for today
+      - data/market-breadth.json — advancers/decliners, VIX, etc.
+
+      Produce a comprehensive market summary covering:
+      1. Overall market tone (bullish/bearish/neutral) with key evidence
+      2. Per-ticker snapshot: price, % change vs previous close, volume vs 30-day avg, top headlines
+      3. Sector rotation: rank sectors by today's performance
+      4. Technical flags: any tickers at key levels (52-week highs/lows, moving averages)
+      5. Key events today: earnings, Fed speakers, macro releases
+
+      Write your summary to data/market-summary.md.
+      This file will be the primary input for the bull and bear analysts.
+    output_contract:
+      type: file
+      path: data/market-summary.md
+      required_sections:
+        - Overall Market Tone
+        - Ticker Snapshots
+        - Sector Rotation
+        - Technical Flags
+        - Key Events
+
+  bull-analysis:
+    type: agent
+    agent_ref: bull-analyst
+    description: Construct the strongest buy case for each ticker
+    directive: |
+      Read:
+      - data/market-summary.md — market scanner's summary
+      - config/watchlist.yaml — list of tickers to analyze
+
+      For each ticker in the watchlist, build the strongest possible bull case.
+      Cover: technicals, fundamentals, catalysts, sector tailwinds, risk/reward.
+      Assign a conviction score (1-10) for each ticker.
+
+      Write your full analysis to data/bull-case.md.
+      Be specific — use actual prices, percentages, and named catalysts.
+      The bear analyst will read this and attempt to rebut every point you make.
+    output_contract:
+      type: file
+      path: data/bull-case.md
+      required_sections:
+        - Ticker Analysis (one section per ticker)
+        - Overall Conviction Summary
+
+  bear-analysis:
+    type: agent
+    agent_ref: bear-analyst
+    description: Construct the strongest sell/avoid case, directly countering the bull
+    directive: |
+      Read:
+      - data/market-summary.md — market scanner's summary
+      - data/bull-case.md — the bull analyst's full report (READ THIS CAREFULLY)
+      - config/watchlist.yaml — list of tickers
+
+      For each ticker:
+      1. Directly counter the bull's specific arguments — quote and rebut
+      2. Present independent bearish evidence: technicals, fundamentals, macro
+      3. Identify what the bull analyst missed or downplayed
+      4. Assign a counter-conviction score (1-10)
+
+      Write your full analysis to data/bear-case.md.
+      The chief strategist will read both reports side-by-side.
+    output_contract:
+      type: file
+      path: data/bear-case.md
+      required_sections:
+        - Bull Case Rebuttals (one section per ticker)
+        - Independent Bear Evidence
+        - Overall Counter-Conviction Summary
+
+  strategy-decision:
+    type: agent
+    agent_ref: chief-strategist
+    description: Weigh bull/bear arguments and issue buy/hold/sell verdicts
+    directive: |
+      Read all of the following before reasoning:
+      - data/market-summary.md — market context
+      - data/bull-case.md — bull analyst's case
+      - data/bear-case.md — bear analyst's rebuttal
+      - portfolio/current-positions.yaml — existing positions
+      - config/watchlist.yaml — tickers to decide on
+
+      Use the sequential-thinking MCP server to reason step-by-step through each ticker:
+      - Which analyst made the stronger case?
+      - Does the market environment support this trade?
+      - What is the risk/reward?
+      - Does the current portfolio context affect this decision?
+
+      Then issue verdicts for each ticker:
+      {
+        "ticker": "TICKER",
+        "verdict": "buy" | "hold" | "sell",
+        "conviction": 1-10,
+        "reasoning": "explanation",
+        "price_target": "$XX.XX or null",
+        "time_horizon": "days/weeks/months"
+      }
+
+      Write ALL verdicts as a JSON array to data/strategy-verdicts.json.
+      If overall conviction is low across the board (avg < 4), issue hold verdicts for all.
+    output_contract:
+      type: json_file
+      path: data/strategy-verdicts.json
+      schema:
+        type: array
+        items:
+          required: [ticker, verdict, conviction, reasoning]
+          properties:
+            verdict:
+              enum: [buy, hold, sell]
+            conviction:
+              type: integer
+              minimum: 1
+              maximum: 10
+    decision_contract:
+      field: aggregate_verdict
+      logic: |
+        If all verdicts are "hold", set aggregate_verdict = "hold"
+        If any verdict is "buy" or "sell", set aggregate_verdict = "trade"
+      options:
+        - verdict: hold
+          description: No actionable signals — skip to report
+        - verdict: trade
+          description: Actionable buy or sell signals — proceed to risk assessment
+
+  assess-risk:
+    type: agent
+    agent_ref: risk-manager
+    description: Validate proposed trades against portfolio risk constraints
+    directive: |
+      Read:
+      - data/strategy-verdicts.json — the strategist's verdicts
+      - portfolio/current-positions.yaml — current portfolio state
+      - config/risk-params.yaml — risk limits and constraints
+      - data/market-snapshot.json — for volatility/beta data
+
+      Filter to only buy and sell verdicts (ignore holds).
+      For each actionable verdict, evaluate against risk constraints:
+      - Position size limits
+      - Sector concentration limits
+      - Beta/volatility limits given current VIX
+      - Portfolio-level drawdown limits
+
+      Issue a risk verdict for each ticker:
+      {
+        "ticker": "TICKER",
+        "verdict": "approve" | "reduce" | "reject",
+        "max_position_pct": 0.05,
+        "reasoning": "explanation"
+      }
+
+      Write all risk verdicts to data/risk-verdicts.json.
+
+      Then determine the aggregate outcome:
+      - If at least one trade is approved or reduced → verdict: "proceed"
+      - If ALL trades are rejected → verdict: "reject-all"
+    output_contract:
+      type: json_file
+      path: data/risk-verdicts.json
+      schema:
+        type: array
+        items:
+          required: [ticker, verdict, max_position_pct, reasoning]
+          properties:
+            verdict:
+              enum: [approve, reduce, reject]
+    decision_contract:
+      field: aggregate_verdict
+      options:
+        - verdict: proceed
+          description: At least one trade approved — proceed to rebalancing
+        - verdict: reject-all
+          description: All trades rejected — skip to report generation
+
+  rebalance-portfolio:
+    type: agent
+    agent_ref: portfolio-manager
+    description: Generate concrete trade recommendations and update portfolio state
+    directive: |
+      Read:
+      - data/strategy-verdicts.json — strategist's buy/sell verdicts
+      - data/risk-verdicts.json — risk manager's approvals
+      - portfolio/current-positions.yaml — current holdings
+      - config/risk-params.yaml — for position sizing math
+      - data/market-snapshot.json — for current prices
+
+      For each approved or reduced trade:
+      1. Calculate share quantity based on approved position_pct and portfolio value
+      2. Set limit price (0.5% above last close for buys, 0.5% below for sells)
+      3. Format as a trade recommendation
+
+      Write trade recommendations to reports/trades-YYYY-MM-DD.yaml (use today's date).
+      Update portfolio/current-positions.yaml to reflect post-trade state.
+
+      Trade format:
+      - ticker: AAPL
+        action: BUY
+        shares: 50
+        order_type: LIMIT
+        limit_price: 182.50
+        time_in_force: DAY
+        rationale: "Bull conviction 8/10, risk approved at 5% max"
+    output_contract:
+      type: file
+      path: "reports/trades-*.yaml"
+      description: YAML file with trade recommendations for today
+
+  generate-report:
+    type: command
+    description: Compile all analysis outputs into a daily market report
+    command: "bash scripts/generate-report.sh"
+    output_file: "reports/report-{date}.md"

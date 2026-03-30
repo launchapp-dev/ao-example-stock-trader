@@ -1,0 +1,62 @@
+# Current Portfolio State
+# Updated by the portfolio-manager agent after each rebalancing run.
+# This is the source of truth for what we currently hold.
+
+as_of: "2026-03-28"
+portfolio_value_usd: 100000
+cash_usd: 35000
+invested_usd: 65000
+
+positions:
+  - ticker: AAPL
+    shares: 100
+    avg_cost: 172.50
+    current_price: 178.25
+    market_value: 17825.00
+    pct_of_portfolio: 0.178
+    unrealized_pnl: 575.00
+    unrealized_pnl_pct: 0.033
+    sector: Technology
+    entered_on: "2026-03-10"
+
+  - ticker: MSFT
+    shares: 50
+    avg_cost: 395.00
+    current_price: 412.80
+    market_value: 20640.00
+    pct_of_portfolio: 0.206
+    unrealized_pnl: 890.00
+    unrealized_pnl_pct: 0.045
+    sector: Technology
+    entered_on: "2026-02-28"
+
+  - ticker: JPM
+    shares: 80
+    avg_cost: 195.40
+    current_price: 201.15
+    market_value: 16092.00
+    pct_of_portfolio: 0.161
+    unrealized_pnl: 460.00
+    unrealized_pnl_pct: 0.029
+    sector: Financials
+    entered_on: "2026-03-05"
+
+  - ticker: XOM
+    shares: 60
+    avg_cost: 108.20
+    current_price: 110.90
+    market_value: 6654.00
+    pct_of_portfolio: 0.067
+    unrealized_pnl: 162.00
+    unrealized_pnl_pct: 0.025
+    sector: Energy
+    entered_on: "2026-03-18"
+
+sector_breakdown:
+  Technology: 0.384
+  Financials: 0.161
+  Energy: 0.067
+  Cash: 0.350
+
+peak_portfolio_value_usd: 102100
+current_drawdown_pct: 0.021

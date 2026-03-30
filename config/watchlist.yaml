@@ -1,0 +1,47 @@
+# Watchlist — tickers analyzed in every daily-analysis run
+# Edit this file to change which stocks the pipeline covers.
+# Keep to 5-8 tickers for manageable analysis depth.
+
+tickers:
+  - symbol: AAPL
+    name: Apple Inc.
+    sector: Technology
+    beta: 1.20
+
+  - symbol: MSFT
+    name: Microsoft Corporation
+    sector: Technology
+    beta: 0.90
+
+  - symbol: GOOGL
+    name: Alphabet Inc.
+    sector: Communication Services
+    beta: 1.05
+
+  - symbol: AMZN
+    name: Amazon.com Inc.
+    sector: Consumer Discretionary
+    beta: 1.30
+
+  - symbol: JPM
+    name: JPMorgan Chase & Co.
+    sector: Financials
+    beta: 1.15
+
+  - symbol: XOM
+    name: Exxon Mobil Corporation
+    sector: Energy
+    beta: 0.85
+
+  - symbol: NVDA
+    name: NVIDIA Corporation
+    sector: Technology
+    beta: 1.75
+
+# Portfolio total value (used for position sizing math)
+portfolio_value_usd: 100000
+
+# Note: to add real market data, replace scripts/gather-data.sh with calls to:
+# - Alpha Vantage API (free tier: 5 calls/min, 500/day)
+# - Yahoo Finance (yfinance Python library, no API key needed)
+# - Polygon.io (generous free tier)
